@@ -39,6 +39,7 @@ impl VgerRenderer {
         height: u32,
         scale: f64,
         font_embolden: f32,
+        transparent: bool,
     ) -> Result<Self> {
         let GpuResources {
             surface,
@@ -70,7 +71,8 @@ impl VgerRenderer {
         let surface_caps = surface.get_capabilities(&adapter);
         let texture_format = surface_caps
             .formats
-            .into_iter()
+            .iter()
+            .copied()
             .find(|it| matches!(it, TextureFormat::Rgba8Unorm | TextureFormat::Bgra8Unorm))
             .ok_or_else(|| anyhow::anyhow!("surface should support Rgba8Unorm or Bgra8Unorm"))?;
 
@@ -80,7 +82,7 @@ impl VgerRenderer {
             width,
             height,
             present_mode: wgpu::PresentMode::Fifo,
-            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            alpha_mode: composite_alpha_mode(&surface_caps.alpha_modes, transparent),
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
         };
@@ -660,5 +662,66 @@ fn vger_color(color: Color) -> floem_vger_rs::Color {
         g: color.g as f32 / 255.0,
         b: color.b as f32 / 255.0,
         a: color.a as f32 / 255.0,
+    }
+}
+
+/// 表示面のアルファ合成方法を選ぶ。
+///
+/// **`CompositeAlphaMode::Auto` を透過窓に使ってはいけない。** wgpu は
+/// 対応一覧の先頭を選び、macOS/Metal ではそれが `Opaque` になる。`Opaque` は
+/// `CAMetalLayer` の `opaque = true` に落ちるので、アルファ 0 の場所が
+/// 背景ではなく黒で塗られる。透過窓では `PostMultiplied`
+/// （= `opaque = false`）を選ぶ必要がある。
+fn composite_alpha_mode(
+    supported: &[wgpu::CompositeAlphaMode],
+    transparent: bool,
+) -> wgpu::CompositeAlphaMode {
+    if !transparent {
+        return wgpu::CompositeAlphaMode::Auto;
+    }
+    for mode in [
+        wgpu::CompositeAlphaMode::PostMultiplied,
+        wgpu::CompositeAlphaMode::PreMultiplied,
+        wgpu::CompositeAlphaMode::Inherit,
+    ] {
+        if supported.contains(&mode) {
+            return mode;
+        }
+    }
+    // 透過に使える方法が無ければ、従来どおり任せる。
+    wgpu::CompositeAlphaMode::Auto
+}
+
+#[cfg(test)]
+mod alpha_tests {
+    use super::composite_alpha_mode;
+    use wgpu::CompositeAlphaMode;
+
+    #[test]
+    fn opaque_window_keeps_letting_wgpu_choose() {
+        let supported = [CompositeAlphaMode::Opaque, CompositeAlphaMode::PostMultiplied];
+        assert_eq!(
+            composite_alpha_mode(&supported, false),
+            CompositeAlphaMode::Auto
+        );
+    }
+
+    #[test]
+    fn transparent_window_avoids_the_opaque_mode() {
+        // macOS/Metal が報告する組み合わせ。Auto を選ぶと Opaque になり黒くなる。
+        let supported = [CompositeAlphaMode::Opaque, CompositeAlphaMode::PostMultiplied];
+        assert_eq!(
+            composite_alpha_mode(&supported, true),
+            CompositeAlphaMode::PostMultiplied
+        );
+    }
+
+    #[test]
+    fn transparent_window_falls_back_when_nothing_supports_it() {
+        let supported = [CompositeAlphaMode::Opaque];
+        assert_eq!(
+            composite_alpha_mode(&supported, true),
+            CompositeAlphaMode::Auto
+        );
     }
 }

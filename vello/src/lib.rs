@@ -42,6 +42,7 @@ impl VelloRenderer {
         height: u32,
         scale: f64,
         _font_embolden: f32,
+        transparent: bool,
     ) -> Result<Self> {
         let GpuResources {
             surface,
@@ -73,7 +74,8 @@ impl VelloRenderer {
         let surface_caps = surface.get_capabilities(&adapter);
         let texture_format = surface_caps
             .formats
-            .into_iter()
+            .iter()
+            .copied()
             .find(|it| matches!(it, TextureFormat::Rgba8Unorm | TextureFormat::Bgra8Unorm))
             .ok_or_else(|| anyhow::anyhow!("surface should support Rgba8Unorm or Bgra8Unorm"))?;
 
@@ -83,7 +85,16 @@ impl VelloRenderer {
             width,
             height,
             present_mode: wgpu::PresentMode::Fifo,
-            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            alpha_mode: if transparent
+                && surface_caps
+                    .alpha_modes
+                    .contains(&wgpu::CompositeAlphaMode::PostMultiplied)
+            {
+                // Auto は macOS/Metal で Opaque になり、透過部分が黒くなる。
+                wgpu::CompositeAlphaMode::PostMultiplied
+            } else {
+                wgpu::CompositeAlphaMode::Auto
+            },
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
         };

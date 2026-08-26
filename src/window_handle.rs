@@ -930,6 +930,18 @@ impl WindowHandle {
                             ));
                         }
                     }
+                    UpdateMessage::SetWindowSize(size) => {
+                        if let Some(window) = self.window.as_ref() {
+                            let _ = window.request_inner_size(
+                                floem_winit::dpi::Size::Logical(
+                                    floem_winit::dpi::LogicalSize::new(
+                                        size.width,
+                                        size.height,
+                                    ),
+                                ),
+                            );
+                        }
+                    }
                     UpdateMessage::WindowScale(scale) => {
                         cx.app_state.scale = scale;
                         self.id.request_layout();

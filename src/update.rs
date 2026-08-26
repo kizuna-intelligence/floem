@@ -57,6 +57,7 @@ pub(crate) enum UpdateMessage {
     DragWindow,
     DragResizeWindow(ResizeDirection),
     SetWindowDelta(Vec2),
+    SetWindowSize(Size),
     ShowContextMenu {
         menu: Menu,
         pos: Option<Point>,

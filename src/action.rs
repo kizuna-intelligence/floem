@@ -66,6 +66,21 @@ pub fn set_window_delta(delta: Vec2) {
     add_update_message(UpdateMessage::SetWindowDelta(delta));
 }
 
+/// Resize the window so that its content area becomes `size`.
+///
+/// The size is in logical pixels, the same unit as
+/// [`WindowConfig::size`](crate::window::WindowConfig::size). The window
+/// manager may refuse or adjust the request, so treat this as a request
+/// rather than a guarantee.
+///
+/// This exists so that a window can fit itself to what it draws. Without it,
+/// the only chance to pick a size is when the window is created, which forces
+/// callers to hard-code numbers that break as soon as the content, the font or
+/// the platform changes.
+pub fn set_window_size(size: Size) {
+    add_update_message(UpdateMessage::SetWindowSize(size));
+}
+
 /// Set the window scale
 ///
 /// This will scale all view elements in the renderer

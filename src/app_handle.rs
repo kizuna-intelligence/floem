@@ -44,6 +44,10 @@ impl ApplicationHandle {
         }
     }
 
+    pub(crate) fn has_visible_windows(&self) -> bool {
+        !self.window_handles.is_empty()
+    }
+
     pub(crate) fn handle_user_event(
         &mut self,
         event_loop: &EventLoopWindowTarget<UserEvent>,

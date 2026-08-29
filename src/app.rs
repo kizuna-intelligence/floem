@@ -180,7 +180,16 @@ impl Application {
                     }
                 }
                 floem_winit::event::Event::MemoryWarning => {}
-                floem_winit::event::Event::Reopen => {}
+                // macOS で Dock のアイコンから既に起動中のアプリを開き直した
+                // とき(applicationShouldHandleReopen:)に届く。`AppEvent::Reopen`
+                // は定義だけあって配送されていなかったので、リスナーへ流す。
+                floem_winit::event::Event::Reopen => {
+                    if let Some(action) = self.event_listener.as_ref() {
+                        action(AppEvent::Reopen {
+                            has_visible_windows: handle.has_visible_windows(),
+                        });
+                    }
+                }
             }
         });
     }
